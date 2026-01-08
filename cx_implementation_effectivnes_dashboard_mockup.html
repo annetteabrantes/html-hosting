@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DoorLoop – CX Implementation Dashboard</title>
+
+<style>
+  :root {
+    --primary: #5B4EFF;
+    --primary-light: #E0DEFF;
+    --secondary: #00C2A8;
+    --bg: #F6F8FC;
+    --card: #FFFFFF;
+    --border: #E5E7EB;
+    --text-muted: #6B7280;
+    --text-main: #111827;
+    --red-light: #EF4444;
+
+    --heat-low: #E6F4F1;
+    --heat-mid: #7FD6C5;
+    --heat-high: #00A88F;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    margin: 0;
+    color: var(--text-main);
+    padding-bottom: 40px;
+  }
+
+  .container {
+    max-width: 1400px; /* Widened for charts */
+    margin: auto;
+    padding: 24px;
+  }
+
+  /* Header */
+  .header {
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  h1 { font-size: 26px; margin: 0; font-weight: 700; }
+  h2 { font-size: 18px; margin: 0 0 16px 0; color: #111827; font-weight: 600; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    border: 1px solid var(--border);
+  }
+
+  .stage-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+    background: #F9FAFB;
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-weight: 500;
+    border: 1px solid #eee;
+  }
+
+  /* Executive Summary KPIs */
+  .exec-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .exec-kpi {
+    padding: 16px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  }
+
+  .exec-value { font-size: 28px; font-weight: 800; color: var(--primary); }
+  .exec-value.red { color: var(--red-light); }
+  .exec-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
+
+  /* Funnel */
+  .funnel-container {
+    padding: 20px;
+    background: #FAFAFA;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .funnel-title { font-size: 14px; font-weight: 700; margin-bottom: 16px; text-transform: uppercase; color: var(--text-muted); }
+  .funnel-row { display: flex; align-items: center; margin-bottom: 12px; height: 36px; }
+  .funnel-label { width: 150px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-align: right; padding-right: 16px; }
+  .funnel-bar-bg { flex-grow: 1; background: #E5E7EB; border-radius: 4px; height: 100%; max-width: 800px; }
+  .funnel-bar { height: 100%; border-radius: 4px; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; font-size: 13px; color: white; font-weight: 600; }
+
+  /* Charts Grid */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr); /* 2 columns for charts */
+    gap: 24px;
+  }
+  
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+
+  .chart-box {
+    border: 1px solid #f3f4f6;
+    background: #fff;
+    padding: 16px;
+    border-radius: 8px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+
+  .chart-metric { font-size: 20px; font-weight: 700; color: #111827; }
+  .chart-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+
+  /* SVGs */
+  svg { width: 100%; height: 120px; overflow: visible; }
+  .line-path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .area-path { stroke: none; fill-opacity: 0.1; }
+  .grid-line { stroke: #eee; stroke-width: 1; stroke-dasharray: 4; }
+  .bar-rect { rx: 2; }
+
+  /* Heatmap */
+  .heatmap { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .heatmap-row { display: grid; grid-template-columns: 50px repeat(7, 1fr); gap: 4px; align-items: center; }
+  .heat-label { font-size: 11px; color: var(--text-muted); }
+  .cell { height: 28px; border-radius: 3px; background: #f3f4f6; }
+  .low { background: var(--heat-low); }
+  .mid { background: var(--heat-mid); }
+  .high { background: var(--heat-high); }
+
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>CX Implementation Dashboard</h1>
+</div>
+
+<div class="card">
+  <h2>Executive Summary</h2>
+  
+  <div class="exec-kpi-row">
+    <div class="exec-kpi">
+      <div class="exec-value">62%</div>
+      <div class="exec-label">Integrations Completed</div>
+    </div>
+    <div class="exec-kpi">
+      <div class="exec-value">1,248</div>
+      <div class="exec-label">Active Onboarding</div>
+    </div>
+    <div class="exec-kpi">
+      <div class="exec-value">18.4 Days</div>
+      <div class="exec-label">Avg Time-to-Value</div>
+    </div>
+    <div class="exec-kpi">
+      <div class="exec-value">71%</div>
+      <div class="exec-label">Completed < 30 Days</div>
+    </div>
+    <div class="exec-kpi">
+      <div class="exec-value red">96</div>
+      <div class="exec-label">Red Light (>120 Days)</div>
+    </div>
+  </div>
+
+  <div class="funnel-container">
+    <div class="funnel-title">Conversion Funnel (Current Month)</div>
+    <div class="funnel-row">
+      <div class="funnel-label">Sign Up</div>
+      <div class="funnel-bar-bg"><div class="funnel-bar" style="width: 100%; background: #5B4EFF;">3,420</div></div>
+    </div>
+    <div class="funnel-row">
+      <div class="funnel-label">Registration</div>
+      <div class="funnel-bar-bg"><div class="funnel-bar" style="width: 82%; background: #6C61FF;">2,804</div></div>
+    </div>
+    <div class="funnel-row">
+      <div class="funnel-label">Data Submitted</div>
+      <div class="funnel-bar-bg"><div class="funnel-bar" style="width: 65%; background: #00C2A8;">2,223</div></div>
+    </div>
+    <div class="funnel-row">
+      <div class="funnel-label">KYB Submitted</div>
+      <div class="funnel-bar-bg"><div class="funnel-bar" style="width: 50%; background: #00A88F;">1,710</div></div>
+    </div>
+    <div class="funnel-row">
+      <div class="funnel-label">Live</div>
+      <div class="funnel-bar-bg"><div class="funnel-bar" style="width: 36%; background: #008f7a;">1,231</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>1. Sign Up</h2>
+  <div class="stage-meta">Account created → Logged in</div>
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Daily Signups (Trend)</span>
+            <span class="chart-metric">3,420</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,80 L30,75 L60,85 L90,60 L120,65 L150,40 L180,45 L210,20 L240,30 L270,25 L300,10" stroke="#5B4EFF" />
+             <path class="area-path" d="M0,100 L0,80 L30,75 L60,85 L90,60 L120,65 L150,40 L180,45 L210,20 L240,30 L270,25 L300,10 L300,100 Z" fill="#5B4EFF"/>
+        </svg>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Pending Registration Completion</h2>
+  <div class="stage-meta">Logged in → Registration completed</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+      <div class="chart-header">
+        <span class="chart-title">% Progressing (48h Trend)</span>
+        <span class="chart-metric">78%</span>
+      </div>
+      <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+         <line x1="0" y1="50" x2="300" y2="50" class="grid-line" />
+         <path class="line-path" d="M0,40 Q75,30 150,45 T300,35" stroke="#00C2A8" />
+      </svg>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Invoice → Completion (7 Day)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W3</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Pending Getting Started Step 1</h2>
+  <div class="stage-meta">Registration completed → Step 1 video watched</div>
+
+  <div class="charts-grid">
+     <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">% Progressing within 1 Hour</span>
+            <span class="chart-metric">65%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,60 L50,55 L100,65 L150,50 L200,45 L250,55 L300,40" stroke="#5B4EFF" />
+        </svg>
+    </div>
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Invoice → Step 1 (7 Day)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell mid"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>4A. Data Migration Template (>10 Units)</h2>
+  <div class="stage-meta">GSF Step 1 → Data submitted</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Template Submission Rate</span>
+            <span class="chart-metric">72%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+            <rect x="0" y="30" width="40" height="70" fill="#00C2A8" class="bar-rect" />
+            <rect x="50" y="40" width="40" height="60" fill="#00C2A8" class="bar-rect" />
+            <rect x="100" y="25" width="40" height="75" fill="#00C2A8" class="bar-rect" />
+            <rect x="150" y="35" width="40" height="65" fill="#00C2A8" class="bar-rect" />
+            <rect x="200" y="20" width="40" height="80" fill="#00C2A8" class="bar-rect" />
+            <rect x="250" y="28" width="40" height="72" fill="#00C2A8" class="bar-rect" />
+        </svg>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Invoice → Data Sub (7 Day)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell low"></div><div class="cell low"></div><div class="cell mid"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell mid"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>4B. Customer Data Entry (<10 Units)</h2>
+  <div class="stage-meta">GSF Step 1 → Data submitted</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Entry Completion Rate</span>
+            <span class="chart-metric">88%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,20 L50,25 L100,15 L150,20 L200,10 L250,15 L300,12" stroke="#5B4EFF" />
+        </svg>
+    </div>
+    
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Invoice → Data Sub (7 Day)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5. Pending Data Migration Vetting</h2>
+  <div class="stage-meta">Data submitted → Vetted</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">SLA Adherence (Trend)</span>
+            <span class="chart-metric">94%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <line x1="0" y1="20" x2="300" y2="20" class="grid-line" stroke="#EF4444" /> <path class="line-path" d="M0,30 L50,25 L100,28 L150,15 L200,10 L250,12 L300,8" stroke="#00C2A8" />
+        </svg>
+    </div>
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Avg Corrections per Submission</span>
+            <span class="chart-metric">1.4</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,60 L50,55 L100,50 L150,40 L200,45 L250,35 L300,30" stroke="#5B4EFF" />
+        </svg>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>6. Pending Data Migration Review</h2>
+  <div class="stage-meta">Data vetted → Reviewed</div>
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Submitted → Migrated (48h)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>9. Pending Customer Data Verification</h2>
+  <div class="stage-meta">IS data verified → Customer data verified</div>
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Submitted → Verified (48h)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell low"></div><div class="cell low"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell mid"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>10. Pending KYB Submission</h2>
+  <div class="stage-meta">Customer verified → KYB submitted</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">KYB Completion Rate</span>
+            <span class="chart-metric">85%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+            <rect x="0" y="20" width="40" height="80" fill="#5B4EFF" class="bar-rect" />
+            <rect x="50" y="15" width="40" height="85" fill="#5B4EFF" class="bar-rect" />
+            <rect x="100" y="25" width="40" height="75" fill="#5B4EFF" class="bar-rect" />
+            <rect x="150" y="10" width="40" height="90" fill="#5B4EFF" class="bar-rect" />
+            <rect x="200" y="15" width="40" height="85" fill="#5B4EFF" class="bar-rect" />
+            <rect x="250" y="15" width="40" height="85" fill="#5B4EFF" class="bar-rect" />
+        </svg>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Verified → KYB Sub (48h)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div><div class="cell low"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell low"></div><div class="cell low"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>11. Pending Payments Approval</h2>
+  <div class="stage-meta">KYB submitted → Risk approved</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Avg Time to Approval (Trend)</span>
+            <span class="chart-metric">22h</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,20 L50,30 L100,25 L150,40 L200,35 L250,50 L300,45" stroke="#00C2A8" />
+        </svg>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Cohort: Invoice → Approved (7 Day)</span>
+        </div>
+        <div class="heatmap">
+            <div class="heatmap-row"><span class="heat-label">Jan W1</span><div class="cell low"></div><div class="cell low"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell mid"></div><div class="cell mid"></div></div>
+            <div class="heatmap-row"><span class="heat-label">Jan W2</span><div class="cell mid"></div><div class="cell mid"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div><div class="cell high"></div></div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>12. Pending Implementation Sign-Off</h2>
+  <div class="stage-meta">Payments approved → Signed off</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">% Reaching Sign-Off</span>
+            <span class="chart-metric">96%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+            <rect x="0" y="5" width="40" height="95" fill="#5B4EFF" class="bar-rect" />
+            <rect x="50" y="4" width="40" height="96" fill="#5B4EFF" class="bar-rect" />
+            <rect x="100" y="5" width="40" height="95" fill="#5B4EFF" class="bar-rect" />
+            <rect x="150" y="2" width="40" height="98" fill="#5B4EFF" class="bar-rect" />
+            <rect x="200" y="4" width="40" height="96" fill="#5B4EFF" class="bar-rect" />
+            <rect x="250" y="3" width="40" height="97" fill="#5B4EFF" class="bar-rect" />
+        </svg>
+    </div>
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Time Waiting for Sign-Off</span>
+            <span class="chart-metric">2.5 Days</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,10 L50,15 L100,30 L150,45 L200,40 L250,60 L300,70" stroke="#00C2A8" />
+        </svg>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>13. Implementation Completed</h2>
+  <div class="stage-meta">Signed off → Onboarding complete</div>
+
+  <div class="charts-grid">
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">Onboarding CSAT</span>
+            <span class="chart-metric">4.7 / 5</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <path class="line-path" d="M0,70 L50,60 L100,65 L150,50 L200,40 L250,20 L300,10" stroke="#5B4EFF" /> </svg>
+    </div>
+    <div class="chart-box">
+        <div class="chart-header">
+            <span class="chart-title">% Completed < 30 Days</span>
+            <span class="chart-metric">72%</span>
+        </div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+             <line x1="0" y1="30" x2="300" y2="30" class="grid-line" stroke="#00C2A8"/> <path class="line-path" d="M0,50 L50,45 L100,40 L150,35 L200,28 L250,32 L300,25" stroke="#00C2A8" />
+        </svg>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
